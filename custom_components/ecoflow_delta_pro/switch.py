@@ -12,13 +12,14 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
-from .coordinator import EcoflowCoordinator
+from .coordinator import EcoflowCoordinator, flag
 from .protocol import packet
 
 
 @dataclass(frozen=True, kw_only=True)
 class EcoflowSwitchDescription(SwitchEntityDescription):
     is_on_fn: Callable[[dict], bool | None] = lambda _: None
+    assumed_state: bool = False
     turn_on_packet: Callable[[], bytes] = lambda: b""
     turn_off_packet: Callable[[], bytes] = lambda: b""
 
@@ -29,7 +30,7 @@ SWITCHES: tuple[EcoflowSwitchDescription, ...] = (
         name="AC Output",
         device_class=SwitchDeviceClass.OUTLET,
         icon="mdi:power-socket",
-        is_on_fn=lambda d: d.get("ac_out_state", 0) == 1,
+        is_on_fn=flag("ac_out_state"),
         turn_on_packet=lambda: packet.set_ac_out(enable=True),
         turn_off_packet=lambda: packet.set_ac_out(enable=False),
     ),
@@ -38,7 +39,7 @@ SWITCHES: tuple[EcoflowSwitchDescription, ...] = (
         name="DC Output",
         device_class=SwitchDeviceClass.OUTLET,
         icon="mdi:car-battery",
-        is_on_fn=lambda d: d.get("dc24_state", 0) == 1,
+        is_on_fn=flag("car_out_state"),
         turn_on_packet=lambda: packet.set_dc_out(True),
         turn_off_packet=lambda: packet.set_dc_out(False),
     ),
@@ -47,25 +48,26 @@ SWITCHES: tuple[EcoflowSwitchDescription, ...] = (
         name="X-Boost",
         device_class=SwitchDeviceClass.SWITCH,
         icon="mdi:lightning-bolt",
-        is_on_fn=lambda d: d.get("ac_out_xboost", 0) == 1,
+        is_on_fn=flag("ac_out_xboost"),
         turn_on_packet=lambda: packet.set_ac_out(xboost=True),
         turn_off_packet=lambda: packet.set_ac_out(xboost=False),
     ),
     EcoflowSwitchDescription(
-        key="ac_slow_charge",
-        name="AC Slow Charging",
+        key="ac_charge_pause",
+        name="Pause AC Charging",
         device_class=SwitchDeviceClass.SWITCH,
-        icon="mdi:battery-charging-low",
-        is_on_fn=lambda d: d.get("ac_in_pause", 0) == 1,
-        turn_on_packet=lambda: packet.set_ac_slow_charge(True),
-        turn_off_packet=lambda: packet.set_ac_slow_charge(False),
+        icon="mdi:pause-circle-outline",
+        is_on_fn=flag("ac_in_pause"),
+        turn_on_packet=lambda: packet.set_ac_in_limit(pause=True),
+        turn_off_packet=lambda: packet.set_ac_in_limit(pause=False),
     ),
     EcoflowSwitchDescription(
         key="usb_output",
         name="USB Output",
         device_class=SwitchDeviceClass.OUTLET,
         icon="mdi:usb",
-        is_on_fn=lambda d: (d.get("usb_out1_power", 0) is not None),
+        # The device does not report the USB switch state, so it stays unknown
+        assumed_state=True,
         turn_on_packet=lambda: packet.set_usb(True),
         turn_off_packet=lambda: packet.set_usb(False),
     ),
@@ -75,7 +77,7 @@ SWITCHES: tuple[EcoflowSwitchDescription, ...] = (
         device_class=SwitchDeviceClass.SWITCH,
         icon="mdi:volume-high",
         # beep_mode=0 means beep on (inverted in hardware)
-        is_on_fn=lambda d: d.get("beep_mode", 1) == 0,
+        is_on_fn=flag("beep_mode", on_value=0),
         turn_on_packet=lambda: packet.set_beep(True),
         turn_off_packet=lambda: packet.set_beep(False),
     ),
@@ -84,7 +86,7 @@ SWITCHES: tuple[EcoflowSwitchDescription, ...] = (
         name="Fan Auto Speed",
         device_class=SwitchDeviceClass.SWITCH,
         icon="mdi:fan-auto",
-        is_on_fn=lambda d: d.get("fan_auto_cfg", 0) == 1,
+        is_on_fn=flag("fan_auto_cfg"),
         turn_on_packet=lambda: packet.set_fan_auto(True),
         turn_off_packet=lambda: packet.set_fan_auto(False),
     ),
@@ -127,6 +129,7 @@ class EcoflowSwitch(CoordinatorEntity[EcoflowCoordinator], SwitchEntity):
         self.entity_description = description
         self._attr_unique_id = f"{entry.entry_id}_{description.key}"
         self._attr_device_info = _device_info(entry)
+        self._attr_assumed_state = description.assumed_state
 
     @property
     def is_on(self) -> bool | None:

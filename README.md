@@ -30,6 +30,17 @@ A Home Assistant custom integration for the **EcoFlow Delta Pro** portable power
 
 The integration connects immediately and begins receiving real-time data pushed by the device.
 
+### Read-only mode (default)
+
+The integration is **read-only by default**: only sensors and binary sensors are created, and control commands are blocked. To control the device from Home Assistant:
+
+1. **Settings → Devices & services → EcoFlow Delta Pro → Configure**
+2. Turn on **Allow device control**
+
+The integration reloads automatically and adds the switches, numbers, and selects. Turn the option off to return to read-only mode.
+
+> **Upgrading:** existing installations also become read-only until this option is enabled. Automations that use the control entities will not work until then.
+
 ## Entities
 
 ### Sensors (38)
@@ -85,6 +96,8 @@ Several diagnostic sensors (temperatures, cell voltages, SOC limits, timeouts) a
 | AC Slow Charging | Slow/silent AC charging mode active |
 | Battery Fault | Any BMS fault code present |
 
+The switches, number controls, and selects below require **Allow device control**.
+
 ### Switches (7)
 
 | Switch | Description |
@@ -127,7 +140,7 @@ The EcoFlow Delta Pro exposes a local TCP server on port 8055 using a binary fra
 3. Polls for fresh data every 30 seconds as a fallback
 4. Automatically reconnects if the connection drops
 
-Control commands (switches, numbers, selects) are sent as binary packets in the same protocol and take effect immediately on the device.
+When device control is enabled, commands (switches, numbers, selects) are sent as binary packets in the same protocol and take effect immediately on the device.
 
 ## Firmware Note
 

@@ -37,8 +37,8 @@ _DC_IN_TYPES = {
 }
 
 _AC_OUT_FREQ = {
-    50: "50 Hz",
-    60: "60 Hz",
+    1: "50 Hz",
+    2: "60 Hz",
 }
 
 SELECTS: tuple[EcoflowSelectDescription, ...] = (

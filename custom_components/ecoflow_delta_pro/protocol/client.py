@@ -7,10 +7,10 @@ from typing import Callable
 
 from .packet import (
     KEY_BMS_EXTRA, KEY_BMS_EXTRA2, KEY_BMS_MAIN, KEY_EMS,
-    KEY_INV, KEY_MPPT, KEY_PD,
+    KEY_DC_IN_CURRENT_CFG, KEY_INV, KEY_MPPT, KEY_PD,
     decode_packet, extract_packets, get_all_queries,
 )
-from .parser import parse_bms, parse_ems, parse_inv, parse_mppt, parse_pd
+from .parser import parse_bms, parse_dc_in_current, parse_ems, parse_inv, parse_mppt, parse_pd
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -127,11 +127,14 @@ class EcoflowClient:
                 self._handle_packet(pkt)
 
     async def _send_raw(self, data: bytes) -> None:
+        writer = self._writer
+        if writer is None:
+            raise ConnectionError("Not connected to EcoFlow device")
         try:
-            self._writer.write(data)
-            await self._writer.drain()
-        except Exception as exc:
-            _LOGGER.error("Failed to send command: %s", exc)
+            writer.write(data)
+            await writer.drain()
+        except OSError as exc:
+            raise ConnectionError(f"Failed to send to EcoFlow device: {exc}") from exc
 
     def _handle_packet(self, packet: bytes) -> None:
         try:
@@ -146,10 +149,12 @@ class EcoflowClient:
                 updates = parse_inv(payload)
             elif key == KEY_MPPT:
                 updates = parse_mppt(payload)
-            elif key == KEY_BMS_MAIN:
-                updates = parse_bms(payload, prefix="")
-            elif key in (KEY_BMS_EXTRA, KEY_BMS_EXTRA2):
-                updates = parse_bms(payload, prefix="extra_")
+            elif key in (KEY_BMS_MAIN, KEY_BMS_EXTRA, KEY_BMS_EXTRA2):
+                # The first byte is the pack number: 0 = main, 1/2 = extra batteries
+                num = payload[0]
+                updates = parse_bms(payload, prefix=f"extra{num}_" if num else "")
+            elif key == KEY_DC_IN_CURRENT_CFG:
+                updates = parse_dc_in_current(payload)
             else:
                 return
 

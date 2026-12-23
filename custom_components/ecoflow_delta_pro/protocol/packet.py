@@ -23,6 +23,7 @@ KEY_MPPT = (5, 32, 2)
 KEY_BMS_MAIN = (3, 32, 50)
 KEY_BMS_EXTRA = (6, 32, 2)
 KEY_BMS_EXTRA2 = (6, 32, 50)
+KEY_DC_IN_CURRENT_CFG = (5, 32, 72)
 
 
 def build_packet(dst: int, cmd_set: int, cmd_id: int, data: bytes = b"") -> bytes:
@@ -57,9 +58,13 @@ def get_bms_main() -> bytes:
 def get_bms_extra() -> bytes:
     return build_packet(6, 32, 2)
 
+def get_dc_in_current() -> bytes:
+    """Query the configured (not measured) DC input current limit."""
+    return build_packet(5, 32, 72)
+
 def get_all_queries() -> list[bytes]:
     return [get_product_info(), get_pd(), get_ems(), get_inverter(), get_mppt(),
-            get_bms_main(), get_bms_extra()]
+            get_bms_main(), get_bms_extra(), get_dc_in_current()]
 
 
 # ── Control commands ────────────────────────────────────────────────────────
@@ -72,6 +77,7 @@ def _btoi(value: Optional[bool]) -> int:
 
 def set_ac_out(enable: Optional[bool] = None, xboost: Optional[bool] = None,
                freq: int = 255) -> bytes:
+    # freq is an enum, not Hz: 1 = 50 Hz, 2 = 60 Hz, 255 = unchanged
     data = bytes([_btoi(enable), _btoi(xboost), 255, 255, 255, 255, freq])
     return build_packet(4, 32, 66, data)
 
@@ -83,10 +89,6 @@ def set_dc_out(enable: bool) -> bytes:
 def set_ac_in_limit(watts: int = 0xFFFF, pause: Optional[bool] = None) -> bytes:
     data = bytes([255, 255]) + struct.pack("<H", watts) + bytes([_btoi(pause)])
     return build_packet(4, 32, 69, data)
-
-
-def set_ac_slow_charge(enable: bool) -> bytes:
-    return build_packet(4, 32, 65, bytes([_btoi(enable)]))
 
 
 def set_beep(enable: bool) -> bytes:
@@ -159,6 +161,12 @@ def extract_packets(buffer: bytes) -> tuple[list[bytes], bytes]:
         if len(buffer) < _MIN_PACKET:
             break
 
+        # Validate CRC8 over bytes 0-3 before trusting the size field; a corrupt
+        # size would otherwise stall the stream waiting for up to 64 KiB.
+        if buffer[4:5] != calc_crc8(buffer[:4]):
+            buffer = buffer[2:]  # skip magic and retry
+            continue
+
         size = struct.unpack_from("<H", buffer, 2)[0]
         total = 18 + size  # 16-byte header + size bytes data + 2 CRC16
 
@@ -166,12 +174,6 @@ def extract_packets(buffer: bytes) -> tuple[list[bytes], bytes]:
             break
 
         packet = buffer[:total]
-
-        # Validate CRC8 over bytes 0-3
-        expected_crc8 = calc_crc8(packet[:4])
-        if packet[4:5] != expected_crc8:
-            buffer = buffer[2:]  # skip magic and retry
-            continue
 
         # Validate CRC16 over bytes 0..total-3
         expected_crc16 = calc_crc16(packet[: total - 2])
@@ -195,13 +197,11 @@ def decode_packet(packet: bytes) -> tuple[int, int, int, bytes]:
     src = packet[12]
     cmd_set = packet[14]
     cmd_id = packet[15]
-    payload = bytearray(packet[16: 16 + size])
+    payload = packet[16: 16 + size]
 
     # XOR deobfuscation when bits 5-6 of byte 5 == 1
     if (packet[5] >> 5) & 0x03 == 1:
-        key = packet[19: 19 + 16] if len(packet) > 35 else b""
-        if key:
-            for i in range(len(payload)):
-                payload[i] ^= key[i % len(key)]
+        key = packet[6]
+        payload = bytes(b ^ key for b in payload)
 
-    return src, cmd_set, cmd_id, bytes(payload)
+    return src, cmd_set, cmd_id, payload

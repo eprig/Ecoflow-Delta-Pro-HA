@@ -2,7 +2,7 @@
 from .client import EcoflowClient
 from .packet import (
     build_packet, get_all_queries,
-    set_ac_out, set_dc_out, set_ac_in_limit, set_ac_slow_charge,
+    set_ac_out, set_dc_out, set_ac_in_limit,
     set_beep, set_usb, set_lcd_brightness, set_standby_timeout,
     set_ac_timeout, set_level_max, set_level_min,
     set_generate_start, set_generate_stop,
@@ -12,7 +12,7 @@ from .packet import (
 __all__ = [
     "EcoflowClient",
     "build_packet", "get_all_queries",
-    "set_ac_out", "set_dc_out", "set_ac_in_limit", "set_ac_slow_charge",
+    "set_ac_out", "set_dc_out", "set_ac_in_limit",
     "set_beep", "set_usb", "set_lcd_brightness", "set_standby_timeout",
     "set_ac_timeout", "set_level_max", "set_level_min",
     "set_generate_start", "set_generate_stop",

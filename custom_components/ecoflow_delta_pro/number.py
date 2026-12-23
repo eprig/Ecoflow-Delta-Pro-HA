@@ -31,6 +31,8 @@ from .protocol import packet
 class EcoflowNumberDescription(NumberEntityDescription):
     data_key: str = ""
     command_fn: Callable[[int | float], bytes] = lambda v: b""
+    # Query sent after a write, for values the device does not push by itself
+    refresh_packet: Callable[[], bytes] | None = None
 
 
 NUMBERS: tuple[EcoflowNumberDescription, ...] = (
@@ -123,7 +125,7 @@ NUMBERS: tuple[EcoflowNumberDescription, ...] = (
     ),
     EcoflowNumberDescription(
         key="dc_in_current",
-        data_key="dc_in_current",
+        data_key="dc_in_current_cfg",
         name="DC Input Charging Current",
         native_min_value=4,
         native_max_value=8,
@@ -133,7 +135,8 @@ NUMBERS: tuple[EcoflowNumberDescription, ...] = (
         mode=NumberMode.SLIDER,
         icon="mdi:current-dc",
         # set_dc_in_current takes milliamps
-        command_fn=lambda v: packet.set_dc_in_current(int(v * 1000)),
+        command_fn=lambda v: packet.set_dc_in_current(round(v * 1000)),
+        refresh_packet=packet.get_dc_in_current,
     ),
     EcoflowNumberDescription(
         key="lcd_brightness",
@@ -195,5 +198,7 @@ class EcoflowNumber(CoordinatorEntity[EcoflowCoordinator], NumberEntity):
         return float(val) if val is not None else None
 
     async def async_set_native_value(self, value: float) -> None:
-        cmd = self.entity_description.command_fn(value)
-        await self.coordinator.async_send_command(cmd)
+        packets = [self.entity_description.command_fn(value)]
+        if self.entity_description.refresh_packet:
+            packets.append(self.entity_description.refresh_packet())
+        await self.coordinator.async_send_command(*packets)

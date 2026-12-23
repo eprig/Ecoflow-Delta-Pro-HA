@@ -16,7 +16,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
-from .coordinator import EcoflowCoordinator
+from .coordinator import EcoflowCoordinator, flag, positive
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -29,58 +29,57 @@ BINARY_SENSORS: tuple[EcoflowBinarySensorDescription, ...] = (
         key="ac_input_connected",
         name="AC Input Connected",
         device_class=BinarySensorDeviceClass.PLUG,
-        is_on_fn=lambda d: d.get("ac_in_type", 0) != 0,
+        is_on_fn=positive("ac_in_type"),
     ),
     EcoflowBinarySensorDescription(
         key="ac_output_on",
         name="AC Output On",
         device_class=BinarySensorDeviceClass.POWER,
-        is_on_fn=lambda d: d.get("ac_out_state", 0) == 1,
+        is_on_fn=flag("ac_out_state"),
     ),
     EcoflowBinarySensorDescription(
         key="dc_output_on",
         name="DC Output On",
         device_class=BinarySensorDeviceClass.POWER,
-        is_on_fn=lambda d: d.get("dc24_state", 0) == 1,
+        is_on_fn=flag("dc24_state"),
     ),
     EcoflowBinarySensorDescription(
         key="car_output_on",
         name="12V Car Output On",
         device_class=BinarySensorDeviceClass.POWER,
-        is_on_fn=lambda d: d.get("car_out_state", 0) == 1,
+        is_on_fn=flag("car_out_state"),
     ),
     EcoflowBinarySensorDescription(
         key="battery_charging",
         name="Battery Charging",
         device_class=BinarySensorDeviceClass.BATTERY_CHARGING,
-        is_on_fn=lambda d: (d.get("battery_in_power") or 0) > 0,
+        is_on_fn=positive("battery_in_power"),
     ),
     EcoflowBinarySensorDescription(
         key="solar_charging",
         name="Solar Charging",
         device_class=BinarySensorDeviceClass.POWER,
-        is_on_fn=lambda d: (d.get("dc_in_power") or 0) > 0,
+        is_on_fn=positive("dc_in_power"),
         icon="mdi:solar-power",
     ),
     EcoflowBinarySensorDescription(
         key="xboost_on",
         name="X-Boost Active",
         device_class=BinarySensorDeviceClass.POWER,
-        is_on_fn=lambda d: d.get("ac_out_xboost", 0) == 1,
+        is_on_fn=flag("ac_out_xboost"),
         icon="mdi:lightning-bolt",
     ),
     EcoflowBinarySensorDescription(
-        key="ac_slow_charge",
-        name="AC Slow Charging",
-        device_class=BinarySensorDeviceClass.POWER,
-        is_on_fn=lambda d: d.get("ac_in_pause", 0) == 1,
-        icon="mdi:battery-charging-low",
+        key="ac_charge_paused",
+        name="AC Charging Paused",
+        is_on_fn=flag("ac_in_pause"),
+        icon="mdi:pause-circle-outline",
     ),
     EcoflowBinarySensorDescription(
         key="battery_error",
         name="Battery Fault",
         device_class=BinarySensorDeviceClass.PROBLEM,
-        is_on_fn=lambda d: (d.get("battery_fault") or 0) != 0,
+        is_on_fn=positive("battery_fault"),
     ),
 )
 

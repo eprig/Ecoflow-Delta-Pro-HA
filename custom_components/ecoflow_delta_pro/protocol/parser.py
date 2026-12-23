@@ -27,8 +27,17 @@ def _version(data: bytes) -> str:
     return ".".join(str(b) for b in reversed(data))
 
 
-def _minutes(data: bytes) -> int:
-    return int.from_bytes(data, "little")
+# Sent by the device when no remaining-time estimate is available
+_NO_ESTIMATE_MIN = 143999
+
+
+def _minutes(data: bytes) -> int | None:
+    value = int.from_bytes(data, "little")
+    return None if value == _NO_ESTIMATE_MIN else value
+
+
+def _brightness(data: bytes) -> int:
+    return data[0] & 0x7F  # bit 7 is the auto-brightness flag
 
 
 def _seconds(data: bytes) -> int:
@@ -57,7 +66,7 @@ _BMS_FIELDS = [
     ("bms_version", 4, _version),
     ("battery_level", 1, _uint),
     ("battery_voltage", 4, _div(1000)),
-    ("battery_current", 4, _int),
+    ("battery_current", 4, _div(1000)),
     ("battery_temp", 1, _int),
     ("_open_bms_idx", 1, _uint),
     ("battery_capacity_design", 4, _uint),
@@ -191,7 +200,7 @@ _PD_FIELDS = [
     ("pd_car_out_temp", 1, _int),
     ("standby_timeout", 2, _uint),
     ("lcd_timeout", 2, _uint),
-    ("lcd_brightness", 1, _uint),
+    ("lcd_brightness", 1, _brightness),
     ("car_in_energy", 4, _uint),
     ("mppt_in_energy", 4, _uint),
     ("ac_in_energy", 4, _uint),
@@ -224,6 +233,10 @@ def parse_inv(payload: bytes) -> dict[str, Any]:
 
 def parse_mppt(payload: bytes) -> dict[str, Any]:
     return _parse(payload, _MPPT_FIELDS)
+
+
+def parse_dc_in_current(payload: bytes) -> dict[str, Any]:
+    return _parse(payload, [("dc_in_current_cfg", 4, _div(1000))])
 
 
 def parse_pd(payload: bytes) -> dict[str, Any]:
