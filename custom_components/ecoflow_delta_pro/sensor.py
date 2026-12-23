@@ -1,6 +1,7 @@
 """Sensor entities for EcoFlow Delta Pro."""
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -33,6 +34,11 @@ from .coordinator import EcoflowCoordinator
 @dataclass(frozen=True, kw_only=True)
 class EcoflowSensorDescription(SensorEntityDescription):
     data_key: str = ""
+    value_fn: Callable[[Any], Any] | None = None
+
+
+def _minutes_to_hours(minutes: int) -> float:
+    return minutes / 60
 
 
 SENSORS: tuple[EcoflowSensorDescription, ...] = (
@@ -81,7 +87,8 @@ SENSORS: tuple[EcoflowSensorDescription, ...] = (
         key="battery_capacity_remain",
         data_key="battery_capacity_remain",
         name="Battery Remaining Capacity",
-        native_unit_of_measurement="mAh",
+        native_unit_of_measurement="Ah",
+        suggested_display_precision=1,
         state_class=SensorStateClass.MEASUREMENT,
         icon="mdi:battery",
     ),
@@ -89,7 +96,8 @@ SENSORS: tuple[EcoflowSensorDescription, ...] = (
         key="battery_capacity_full",
         data_key="battery_capacity_full",
         name="Battery Full Capacity",
-        native_unit_of_measurement="mAh",
+        native_unit_of_measurement="Ah",
+        suggested_display_precision=1,
         state_class=SensorStateClass.MEASUREMENT,
         icon="mdi:battery-high",
     ),
@@ -476,7 +484,9 @@ SENSORS: tuple[EcoflowSensorDescription, ...] = (
         key="battery_remain_charge_min",
         data_key="battery_remain_charge_min",
         name="Time to Full Charge",
-        native_unit_of_measurement=UnitOfTime.MINUTES,
+        native_unit_of_measurement=UnitOfTime.HOURS,
+        suggested_display_precision=1,
+        value_fn=_minutes_to_hours,
         device_class=SensorDeviceClass.DURATION,
         icon="mdi:battery-charging",
     ),
@@ -484,7 +494,9 @@ SENSORS: tuple[EcoflowSensorDescription, ...] = (
         key="battery_remain_discharge_min",
         data_key="battery_remain_discharge_min",
         name="Time to Empty",
-        native_unit_of_measurement=UnitOfTime.MINUTES,
+        native_unit_of_measurement=UnitOfTime.HOURS,
+        suggested_display_precision=1,
+        value_fn=_minutes_to_hours,
         device_class=SensorDeviceClass.DURATION,
         icon="mdi:battery-minus",
     ),
@@ -564,4 +576,7 @@ class EcoflowSensor(CoordinatorEntity[EcoflowCoordinator], SensorEntity):
     def native_value(self) -> Any:
         if self.coordinator.data is None:
             return None
-        return self.coordinator.data.get(self.entity_description.data_key)
+        value = self.coordinator.data.get(self.entity_description.data_key)
+        if value is None or self.entity_description.value_fn is None:
+            return value
+        return self.entity_description.value_fn(value)

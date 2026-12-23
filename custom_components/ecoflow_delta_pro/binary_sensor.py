@@ -24,12 +24,25 @@ class EcoflowBinarySensorDescription(BinarySensorEntityDescription):
     is_on_fn: Callable[[dict], bool | None] = lambda _: None
 
 
+# Above any stray reading on an open input, below any real mains voltage
+_AC_PRESENT_MIN_VOLTS = 50
+
+
+def _ac_input_connected(data: dict) -> bool | None:
+    """Detect AC input from measurements; ac_in_type can be 0 while plugged in."""
+    readings = [data.get(k) for k in ("ac_in_type", "ac_in_power", "ac_in_voltage")]
+    if all(value is None for value in readings):
+        return None
+    in_type, power, voltage = (value or 0 for value in readings)
+    return in_type > 0 or power > 0 or voltage >= _AC_PRESENT_MIN_VOLTS
+
+
 BINARY_SENSORS: tuple[EcoflowBinarySensorDescription, ...] = (
     EcoflowBinarySensorDescription(
         key="ac_input_connected",
         name="AC Input Connected",
         device_class=BinarySensorDeviceClass.PLUG,
-        is_on_fn=positive("ac_in_type"),
+        is_on_fn=_ac_input_connected,
     ),
     EcoflowBinarySensorDescription(
         key="ac_output_on",

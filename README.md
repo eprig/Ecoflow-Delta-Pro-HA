@@ -52,8 +52,8 @@ The integration reloads automatically and adds the switches, numbers, and select
 | Battery Current | A | BMS |
 | Battery Temperature | °C | BMS |
 | Battery Charge Cycles | — | BMS |
-| Battery Remaining Capacity | mAh | BMS |
-| Battery Full Capacity | mAh | BMS |
+| Battery Remaining Capacity | Ah | BMS |
+| Battery Full Capacity | Ah | BMS |
 | Battery Charging Power | W | BMS |
 | Battery Discharging Power | W | BMS |
 | AC Input Power | W | Inverter |
@@ -74,8 +74,8 @@ The integration reloads automatically and adds the switches, numbers, and select
 | USB Output 1/2 Power | W | PD |
 | USB QC Output 1/2 Power | W | PD |
 | USB-C Output 1/2 Power | W | PD |
-| Time to Full Charge | min | EMS |
-| Time to Empty | min | EMS |
+| Time to Full Charge | h | EMS |
+| Time to Empty | h | EMS |
 | AC Total Input/Output Energy | Wh | PD |
 | Solar Total Input Energy | Wh | PD |
 | 12V Car Total Input/Output Energy | Wh | PD |
